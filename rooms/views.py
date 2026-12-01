@@ -1,16 +1,20 @@
 import logging
 
 from django.http import HttpResponse, HttpRequest
-from django.shortcuts import render, redirect
+from django.urls import reverse
+from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_safe, require_GET
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django_ratelimit.decorators import ratelimit
+from django.core.exceptions import ValidationError
+from uuid import UUID
 
 
 from rooms.forms import HotelGuestForm, AvailabilityForm, ReservationForm
 
-from rooms.models import Reservation, HotelRoom
+from rooms.models import Reservation, HotelRoom, NumberOfGuest
 
 
 logger = logging.getLogger(__name__)
@@ -62,10 +66,64 @@ def check_room_availability(request: HttpRequest) -> HttpResponse:
     return render(request, "check_availability.html", context)
 
 
-@login_required
-def booking_page(request, room_id):
+@transaction.atomic
+def _save_booking(guest_form, reservation_form, user):
+    """Save guest and reservation together, or neither of them."""
+    guest = guest_form.save(commit=False)
+    if not user.is_staff:
+        guest.account = user
+    guest.save()
 
-    return render(request,'booking_page.html')
+    reservation = reservation_form.save(commit=False)
+    reservation.guest = guest
+    reservation.booked_by = user
+    reservation.save()
+    return reservation
+
+
+@login_required
+def booking_page(request: HttpRequest, room_id) -> HttpResponse:
+    """guest data + reservation on one page"""
+    room = get_object_or_404(HotelRoom, pk=room_id)
+
+    # staff books for someone else, so always a new guest
+    profile = None if request.user.is_staff else getattr(request.user, "guest_profile", None)
+
+    data = request.POST or None
+    guest_form = HotelGuestForm(data, instance=profile)
+    reservation_form = ReservationForm(
+        data,
+        initial={**request.GET.dict(), "room": room.pk},
+    )
+
+    # validate both to show all errors at once
+    if request.method == "POST" and all([guest_form.is_valid(), reservation_form.is_valid()]):
+        try:
+            reservation = _save_booking(guest_form, reservation_form, request.user)
+        except ValidationError as e:
+            # room taken in the meantime, guest is rolled back too
+            reservation_form.add_error(None, e.messages)
+        else:
+            url = reverse("rooms:booking_success", args=[reservation.pk])
+            # htmx needs a header to redirect the whole page
+            if request.headers.get("HX-Request"):
+                return HttpResponse(headers={"HX-Redirect": url})
+            return redirect(url)
+
+    context = {
+        "guest_form": guest_form,
+        "reservation_form": reservation_form,
+    }
+    return render(request, "booking_page.html", context)
+
+
+@login_required
+def booking_success(request: HttpRequest, booking_id: UUID) -> HttpResponse:
+    """redirects do succes page and shows reservation number"""
+
+    reservation = get_object_or_404(Reservation, pk=booking_id, booked_by=request.user)
+
+    return render(request, "booking_success.html", {"reservation": reservation})
 
 
 def create_profile_guest(request):

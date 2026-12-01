@@ -12,7 +12,7 @@
         </a>
         {% else %}
         <a href="{% url 'account_login' %}?next={% url 'rooms:booking' room.pk %}?{{ qs|urlencode }}"
-            class="btn-sm text-lg px-10 py-4 rounded-2xl text-white font-normal capitalize">
+            class="btn-sm text-lg px-8 py-4 rounded-2xl text-white font-normal bg-charcoal  capitalize">
             Sign in to book
         </a>
         {% endif %}
