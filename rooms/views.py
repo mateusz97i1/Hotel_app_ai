@@ -1,6 +1,7 @@
 import logging
 
 from django.http import HttpResponse, HttpRequest
+from django_htmx.http import HttpResponseClientRedirect
 from django.urls import reverse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_safe, require_GET
@@ -106,8 +107,8 @@ def booking_page(request: HttpRequest, room_id) -> HttpResponse:
         else:
             url = reverse("rooms:booking_success", args=[reservation.pk])
             # htmx needs a header to redirect the whole page
-            if request.headers.get("HX-Request"):
-                return HttpResponse(headers={"HX-Redirect": url})
+            if request.htmx:
+                return HttpResponseClientRedirect(url)
             return redirect(url)
 
     context = {
