@@ -2,6 +2,8 @@ import pytest
 
 from datetime import date, timedelta
 from django.urls import reverse
+from django_htmx.http import HttpResponseClientRedirect
+from pytest_django.asserts import assertTemplateUsed
 
 from django.test import Client
 from unittest import mock
@@ -9,6 +11,7 @@ from model_bakery import baker
 
 
 from rooms.models import HotelGuest, HotelRoom, Reservation
+from rooms.forms import HotelGuestForm, AvailabilityForm, ReservationForm
 
 # ------------------ FIXTURES---------------
 
@@ -145,3 +148,122 @@ class TestRoomAvailabilityView:
 
         assert self.partial_name in [t.name for t in response.templates]
         assert self.template_name not in [t.name for t in response.templates]
+
+
+@pytest.mark.django_db
+class TestBookingPageView:
+    """guest data + reservation on one page"""
+
+    url_name="rooms:booking"
+    template_name="booking_page.html"
+    url_name_success="rooms:booking_success"
+    template_name_success="booking_success.html"
+
+
+    @pytest.fixture
+    def user(self, django_user_model):
+        return django_user_model.objects.create_user(
+            username="test_user", password="test_pass", email="test_email@test.com"
+        )
+
+
+    @pytest.fixture
+    def room(self):
+        return baker.make(HotelRoom)
+
+    @pytest.fixture
+    def valid_data(self, room):
+
+        return{
+            # HotelGuestForm
+            "first_name": "Jan",
+            "last_name": "Kowalski",
+            "date_of_birth": "1990-05-20",
+            "id_passport": "ABC123456",
+            "country": "Poland",
+            "post_code": "00-001",
+            "phone": "+48123456789",
+            "email": "jan@test.com",
+            # ReservationForm
+            "room": room.pk,
+            "number_of_guests": 2,
+            "check_in": "2026-12-10",
+            "check_out": "2026-12-12",
+        }
+
+
+    def test_template_renders_correctly(self, user, room, client:Client) -> None:
+
+        client.force_login(user)
+        url= reverse(self.url_name,args=[room.pk])
+        print(room.pk)
+        response= client.get(url) 
+
+        assert response.status_code == 200
+        assertTemplateUsed(response, self.template_name)
+
+
+    def test_user_can_book_room(self,user,room,valid_data,client:Client)-> None:
+
+        client.force_login(user)
+        url=reverse(self.url_name, args=[room.pk])
+
+        response = client.post(url, data=valid_data)
+
+        reservation=Reservation.objects.get()
+
+        assert response.status_code == 302
+        assert reservation.booked_by == user
+        assert HotelGuest.objects.count() == 1 
+        assert response.url == reverse(self.url_name_success,args=[reservation.pk])
+
+
+    def test_invalid_data_does_not_create_reservation(self,user,room,client:Client)-> None:
+
+        client.force_login(user)
+        url=reverse(self.url_name, args=[room.pk])
+
+        invalid_data = {
+            # HotelGuestForm
+            "first_name": "Jan",
+            "last_name": "Kowalsdki",
+            "date_of_birth": "1990-05-20",
+            "id_passport": "ABC123456",
+            "country": "Poland",
+            "post_code": "00-001",
+            "phone": "+48123456789",
+            "email": "jan@test.com",
+            # ReservationForm
+            "room": room.pk,
+            "number_of_guests": 2,
+            "check_in": "2026-12-12",
+            "check_out": "2026-12-10",
+            }
+
+        response = client.post(url, data=invalid_data)
+
+        assertTemplateUsed(response, self.template_name)
+        assert Reservation.objects.count() == 0
+        assert HotelGuest.objects.count() == 0
+        assert response.status_code == 200
+
+
+    def test_staff_booking_creates_new_guest_without_account(self,room,valid_data,django_user_model,client:Client)-> None:
+
+        staff = django_user_model.objects.create_user(
+              username="staff_user", password="staff_pass", email="staff_email@test.com", is_staff=True
+        )
+
+        client.force_login(staff)
+
+        url = reverse(self.url_name, args=[room.pk])
+        response = client.post(url,data= valid_data)
+
+        assert response.status_code == 302
+        reservation = Reservation.objects.get()
+        assert reservation.guest.account is None
+        assert reservation.booked_by == staff
+
+    
+    # def test_taken_room_rolls_back_guest(...)              # rollback
+    # def test_anonymous_user_redirected_to_login(...)
