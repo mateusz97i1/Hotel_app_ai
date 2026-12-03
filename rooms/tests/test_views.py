@@ -3,10 +3,12 @@ import pytest
 from datetime import date, timedelta
 from django.urls import reverse
 from django_htmx.http import HttpResponseClientRedirect
-from pytest_django.asserts import assertTemplateUsed
+from pytest_django.asserts import assertTemplateUsed, assertRedirects
+from django.core.exceptions import ValidationError
+from django.conf import settings
 
 from django.test import Client
-from unittest import mock
+from unittest.mock import patch
 from model_bakery import baker
 
 
@@ -265,5 +267,48 @@ class TestBookingPageView:
         assert reservation.booked_by == staff
 
     
-    # def test_taken_room_rolls_back_guest(...)              # rollback
-    # def test_anonymous_user_redirected_to_login(...)
+    def test_taken_room_is_rejected(self, room, user,  valid_data, client: Client)-> None:
+
+        client.force_login(user)
+
+        url=reverse(self.url_name,args=[room.pk])
+
+        baker.make(Reservation,
+                    room= room,
+                    check_in= "2026-12-10",
+                    check_out="2026-12-12",
+                    number_of_guests= 2,
+                    )
+
+        response = client.post(url, data=valid_data)
+
+        assert response.status_code == 200
+        assert Reservation.objects.count() == 1
+        assert HotelGuest.objects.count() == 1
+
+
+    @patch.object(Reservation, "save", side_effect=ValidationError("taken"))
+    def test_taken_room_rolls_back_guest(self, mock_save, room, user, valid_data, client: Client) -> None:
+
+        client.force_login(user)
+        url = reverse(self.url_name, args=[room.pk])
+
+        response = client.post(url, data=valid_data)
+
+        assert response.status_code == 200
+        assert HotelGuest.objects.count() == 0
+        assert Reservation.objects.count() == 0
+        mock_save.assert_called_once()
+
+
+    def test_anonymous_user_redirected_to_login(self, room, valid_data, client:Client)-> None:
+
+        url = reverse(self.url_name, args=[room.pk])
+        response = client.post(url,data=valid_data)
+
+        assert response.url.startswith(reverse("account_login"))
+        assert Reservation.objects.count() == 0
+
+
+    def test_other_users_reservation_returns_404():
+        pass
