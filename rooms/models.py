@@ -6,6 +6,7 @@ from django.core.validators import MinValueValidator, MaxValueValidator
 from django.conf import settings
 
 from django.db import models, transaction
+from django_countries.fields import CountryField
 
 
 class Building(models.TextChoices):
@@ -60,7 +61,7 @@ class HotelGuest(models.Model):
     last_name = models.CharField(max_length=100)
     date_of_birth = models.DateField()
     id_passport = models.CharField(max_length=50)
-    country = models.CharField(max_length=100)
+    country = CountryField(blank_label="(select country)")
     post_code = models.CharField(max_length=20)
     phone = models.CharField(max_length=20, validators=[phone_validator])
     email = models.EmailField()

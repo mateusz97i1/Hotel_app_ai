@@ -29,8 +29,14 @@
 
         {% if user.is_authenticated %}
         <a href="{% url 'account_logout' %}"
-            class="btn-sm text-lg px-10 py-4 rounded-2xl text-white font-normal capitalize">
-            Sign out
+            class="btn-sm text-lg px-10 py-4 rounded-2xl text-white font-normal capitalize w-64 min-w-0">
+            <div class="flex- flex-col">
+                <p class="truncate place-self-end">Hi,
+                    {{user.username}}</p>
+                <p class="place-self-end">Sign out</p>
+            </div>
+
+
         </a>
         {% else %}
         <a href="{% url 'account_login' %}"

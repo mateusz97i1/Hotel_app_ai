@@ -9,9 +9,13 @@
         class="flex flex-col min-h-dvh items-center justify-center w-full pt-24 pb-10 bg-[url('/static/png/lobby.png')] bg-cover bg-no-repeat bg-center">
 
         <!-- booking -->
-        <div class="flex flex-col z-10 bg-white text-xl w-2/4 font-normal text-black text-center p-10">
+        <div
+            class="flex flex-col z-10  bg-white/10 backdrop-blur-2xl backdrop-saturate-150
+            border border-white/20 rounded-3xl
+            shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_8px_32px_rgba(0,0,0,0.25)] text-xl w-2/4 font-normal text-black text-center p-10">
             <form id="booking-form" method="post" hx-post="{{ request.get_full_path }}" hx-select="#booking-form"
-                hx-target="this" hx-swap="outerHTML">
+                hx-target="this" hx-swap="outerHTML"
+                class="[&_input]:bg-white/30 [&_input]:border-white/40 [&_select]:bg-white/30">
                 {% csrf_token %}
                 {{ reservation_form|crispy }}
                 {{ guest_form|crispy }}

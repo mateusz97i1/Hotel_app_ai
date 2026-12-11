@@ -1,28 +1,51 @@
 from django import forms
 from django.forms import ModelForm
 from django.utils import timezone
+from datetime import timedelta
 
 from rooms.models import HotelGuest, Reservation, NumberOfGuest
 
 
 class HotelGuestForm(ModelForm):
+    def adult():
+            return timezone.localdate() - timedelta(days=365*18)
+
+    date_of_birth = forms.DateField(
+        initial=adult(), 
+        widget=forms.DateInput(attrs={"type":"date"}, format="%Y-%m-%d")
+    )
+
     class Meta:
         model = HotelGuest
-        fields = ['first_name','last_name','date_of_birth','id_passport','country','post_code','phone','email']
+        fields = ['first_name', 'last_name', 'date_of_birth', 'id_passport',
+                  'country', 'post_code', 'phone', 'email']
+        widgets = {
+            'first_name': forms.TextInput(attrs={'placeholder': 'John'}),
+            'last_name': forms.TextInput(attrs={'placeholder': 'Smith'}),
+            'id_passport': forms.TextInput(attrs={'placeholder': 'e.g. ABC123'}),
+            'post_code': forms.TextInput(attrs={'placeholder': 'e.g. 11-111'}),
+            'phone': forms.TextInput(attrs={'placeholder': '123456789'}),
+            'email': forms.EmailInput(attrs={'placeholder': 'example@email.com'}),
+        }
 
 
 class AvailabilityForm(forms.Form):
     """Checks room avaliability"""
+    def tomorrow():
+        return timezone.localdate() + timedelta(days=1)
+
     check_in = forms.DateField(
-        initial=timezone.localdate, 
+        initial=timezone.localdate(), 
         widget=forms.DateInput(attrs={"type":"date"}, format="%Y-%m-%d")
     )
-    check_out = forms.DateField(widget=forms.DateInput(attrs={"type":"date"},format="%Y-%m-%d"))
+    check_out = forms.DateField(initial=tomorrow(),
+        widget=forms.DateInput(attrs={"type":"date"},format="%Y-%m-%d"))
     number_of_guests = forms.TypedChoiceField(
         choices=NumberOfGuest.choices,
         coerce=int,
         initial=NumberOfGuest.ONE
     )
+
 
     def clean_check_in(self):
         """make sure booking reservation in the past is not possible"""
@@ -53,3 +76,7 @@ class ReservationForm(ModelForm):
             "check_in": forms.DateInput(attrs={"type": "date"}),
             "check_out": forms.DateInput(attrs={"type": "date"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["room"].disabled = True
