@@ -11,8 +11,12 @@
         class="flex flex-col min-h-dvh items-center justify-center w-full bg-[url('/static/png/room_photo.png')] bg-cover bg-no-repeat bg-center">
 
         <!-- calendar -->
-        <div class="flex flex-col z-10 bg-white text-xl w-2/4 font-normal capitalize text-black text-center p-10">
-            <form hx-get="{% url 'rooms:room_availability' %}" hx-target="#result" hx-indicator="" hx-swap="outerHTML">
+        <div
+            class="flex flex-col z-10  bg-white/10 backdrop-blur-2xl backdrop-saturate-150
+            border border-white/20 rounded-3xl
+            shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_8px_32px_rgba(0,0,0,0.25)] text-xl w-2/4 font-normal capitalize text-black text-center p-10">
+            <form hx-get="{% url 'rooms:room_availability' %}" hx-target="#result" hx-indicator="" hx-swap="outerHTML"
+                class="[&_input]:bg-white/30 [&_input]:border-white/40 [&_select]:bg-white/30">
                 {{ availability_form|crispy }}
                 <button type="submit"
                     class="btn-lg cursor-pointer text-2xl px-10 py-4 rounded-2xl text-white font-normal bg-charcoal capitalize">check</button>

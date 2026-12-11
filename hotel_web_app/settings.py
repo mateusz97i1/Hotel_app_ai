@@ -53,7 +53,7 @@ INSTALLED_APPS = [
     'allauth.socialaccount.providers.google',
     'crispy_forms',
     "crispy_tailwind",
-
+    'django_countries',
 ]
 
 
@@ -237,3 +237,6 @@ SOCIALACCOUNT_PROVIDERS = {
 CRISPY_ALLOWED_TEMPLATE_PACKS = "tailwind"
 
 CRISPY_TEMPLATE_PACK = "tailwind"
+
+# --------------------django-countries------------------
+COUNTRIES_FIRST=['PL','DE','GR']
