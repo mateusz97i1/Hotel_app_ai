@@ -3,7 +3,7 @@ from django.forms import ModelForm
 from django.utils import timezone
 from datetime import timedelta
 
-from rooms.models import HotelGuest, Reservation, NumberOfGuest
+from rooms.models import HotelGuest, Reservation, NumberOfGuest, HotelRoom
 
 
 class HotelGuestForm(ModelForm):
@@ -79,4 +79,12 @@ class ReservationForm(ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["room"].disabled = True
+        self.fields['room'].disabled=True
+
+        room = self.initial["room"]
+        if not isinstance(room, HotelRoom):
+            room = HotelRoom.objects.get(pk=room)
+
+        self.fields["number_of_guests"].choices = [
+        c for c in NumberOfGuest.choices if c[0] <= room.max_guests
+        ]
