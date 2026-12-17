@@ -1,5 +1,4 @@
 Hotel app
 
 A modern hotel app
-[1.PNG
-](https://github.com/mateusz97i1/Hotel_app_ai/blob/main/1.PNG)
+![Home Page](https://github.com/user-attachments/assets/60401472-f1de-4533-a0d4-6f690fbacdd2)
